@@ -16,3 +16,5 @@ Ce que fait le plugin :
 - un refus ne clôt pas le paiement (le client peut réessayer).
 
 Non couvert : remboursement automatique, paiement fractionné.
+
+Développement : `composer install`, puis `vendor/bin/ecs check`, `vendor/bin/phpstan analyse` et `vendor/bin/phpunit`.

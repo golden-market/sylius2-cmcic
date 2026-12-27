@@ -9,9 +9,9 @@ use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicForm;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicGatewayType;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
 use PHPUnit\Framework\TestCase;
+use Sylius\Component\Core\Model\PaymentInterface;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
-use Sylius\Component\Core\Model\PaymentInterface;
 
 final class CmcicTest extends TestCase
 {

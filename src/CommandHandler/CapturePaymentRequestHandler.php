@@ -12,7 +12,6 @@ use Sylius\Bundle\PaymentBundle\Provider\PaymentRequestProviderInterface;
 use Sylius\Component\Core\Model\OrderInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
 use Sylius\Component\Core\Model\PaymentMethodInterface;
-use Sylius\Component\Payment\Model\PaymentRequestInterface;
 use Sylius\Component\Payment\PaymentRequestTransitions;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -41,8 +40,8 @@ final class CapturePaymentRequestHandler
 
         // An old address must not take money: cancelled order, or another method chosen since.
         $order = $payment instanceof PaymentInterface ? $payment->getOrder() : null;
-        if (!$payment instanceof PaymentInterface || !$order instanceof OrderInterface
-            || PaymentInterface::STATE_NEW !== $payment->getState() || $method !== $payment->getMethod() || !$config->isConfigured()) {
+        if (!$payment instanceof PaymentInterface || !$order instanceof OrderInterface ||
+            PaymentInterface::STATE_NEW !== $payment->getState() || $method !== $payment->getMethod() || !$config->isConfigured()) {
             $paymentRequest->setResponseData([]);
 
             return;

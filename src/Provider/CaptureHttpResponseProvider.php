@@ -23,10 +23,10 @@ final class CaptureHttpResponseProvider implements HttpResponseProviderInterface
     {
         $payment = $paymentRequest->getPayment();
 
-        return isset($paymentRequest->getResponseData()['url'])
-            && in_array($paymentRequest->getState(), [PaymentRequestInterface::STATE_NEW, PaymentRequestInterface::STATE_PROCESSING], true)
-            && PaymentInterface::STATE_NEW === $payment->getState()
-            && CmcicConfig::GATEWAY === $payment->getMethod()?->getGatewayConfig()?->getFactoryName();
+        return isset($paymentRequest->getResponseData()['url']) &&
+            in_array($paymentRequest->getState(), [PaymentRequestInterface::STATE_NEW, PaymentRequestInterface::STATE_PROCESSING], true) &&
+            PaymentInterface::STATE_NEW === $payment->getState() &&
+            CmcicConfig::GATEWAY === $payment->getMethod()?->getGatewayConfig()?->getFactoryName();
     }
 
     public function getResponse(Request $request, PaymentRequestInterface $paymentRequest): Response

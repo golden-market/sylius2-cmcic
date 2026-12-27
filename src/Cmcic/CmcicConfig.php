@@ -43,8 +43,8 @@ final class CmcicConfig
 
     public function isConfigured(): bool
     {
-        return '' !== $this->tpe && '' !== $this->company && null !== $this->binaryKey()
-            && in_array($this->mode, [self::TEST, self::PRODUCTION], true);
+        return '' !== $this->tpe && '' !== $this->company && null !== $this->binaryKey() &&
+            in_array($this->mode, [self::TEST, self::PRODUCTION], true);
     }
 
     /** The key given by the bank ends with two characters that are recoded before use. */
@@ -55,7 +55,7 @@ final class CmcicConfig
         }
         $start = substr($this->key, 0, 38);
         $end = substr($this->key, 38, 2) . '00';
-        $first = ord($end);
+        $first = ord($end[0]);
 
         if ($first > 70 && $first < 97) {
             $start .= chr($first - 23) . $end[1];
