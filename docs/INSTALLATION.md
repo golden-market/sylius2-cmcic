@@ -53,6 +53,12 @@ Adresse de notification (« CGI2 »), une seule par TPE : `https://<domaine>/pay
 (`carte` par défaut). Elle est affichée sur la page du moyen de paiement. Un contrat par boutique :
 un moyen de paiement par contrat, chacun avec sa propre adresse.
 
+## Demandes de paiement synchrones
+
+Les demandes de paiement doivent être traitées pendant la requête : laisser le transport
+de Sylius (`SYLIUS_MESSENGER_TRANSPORT_PAYMENT_REQUEST_DSN`) sur `sync://`, sa valeur par défaut. En asynchrone, la banque
+recevrait son accusé avant le traitement, sans confirmation au client.
+
 ## Boutique sans pages (API)
 
 Créer la demande de paiement par l'API (`POST /api/v2/shop/orders/{token}/payment-requests`), puis

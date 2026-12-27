@@ -62,7 +62,9 @@ final class NotifyPaymentRequestHandlerTest extends TestCase
         $payment->method('getAmount')->willReturn(4905);
         $payment->method('getCurrencyCode')->willReturn('EUR');
         $payment->method('getState')->willReturn('new');
+        // The payment could be completed: only the seal stands in the way.
         $stateMachine = $this->createMock(StateMachineInterface::class);
+        $stateMachine->method('can')->willReturnCallback(static fn (object $subject, string $graph): bool => 'sylius_payment' === $graph);
         $stateMachine->expects(self::never())->method('apply');
 
         $this->handle($this->request($payment, $this->method(), ['code-retour' => 'payetest', 'montant' => '49.05EUR', 'MAC' => 'bad']), $stateMachine, $this->createStub(LoggerInterface::class));

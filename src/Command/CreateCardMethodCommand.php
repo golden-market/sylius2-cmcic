@@ -22,13 +22,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 #[AsCommand(
     name: 'golden-market:cmcic:create-method',
     description: 'Creates the CM-CIC card payment method on the given channels',
-    help: <<<'HELP'
-  php bin/console golden-market:cmcic:create-method WEB CE           (dry run)
-  php bin/console golden-market:cmcic:create-method WEB CE --apply
-
-An existing method of the same code is left untouched. The card is offered once its contract is
-typed on the method in the admin.
-HELP
 )]
 final class CreateCardMethodCommand extends Command
 {
@@ -54,6 +47,14 @@ final class CreateCardMethodCommand extends Command
 
     protected function configure(): void
     {
+        // Not in the attribute: its "help" argument needs Symfony 7.3.
+        $this->setHelp(<<<'HELP'
+  php bin/console golden-market:cmcic:create-method WEB CE           (dry run)
+  php bin/console golden-market:cmcic:create-method WEB CE --apply
+
+An existing method of the same code is left untouched. The card is offered once its contract is
+typed on the method in the admin.
+HELP);
         $this->addArgument('channels', InputArgument::REQUIRED | InputArgument::IS_ARRAY, 'Channel codes')
             ->addOption('code', null, InputOption::VALUE_REQUIRED, 'Code of the payment method', 'carte')
             ->addOption('apply', null, InputOption::VALUE_NONE, 'Write the changes');
