@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicConfig;
+use GoldenMarket\SyliusCmcicPlugin\Command\CreateCardMethodCommand;
 use GoldenMarket\SyliusCmcicPlugin\CommandProvider\CapturePaymentRequestCommandProvider;
 use GoldenMarket\SyliusCmcicPlugin\CommandProvider\NotifyPaymentRequestCommandProvider;
 use GoldenMarket\SyliusCmcicPlugin\CommandProvider\StatusPaymentRequestCommandProvider;
@@ -17,7 +18,7 @@ return static function (ContainerConfigurator $container): void {
 
     $services->load('GoldenMarket\SyliusCmcicPlugin\Cmcic\\', '../src/Cmcic/')
         ->exclude('../src/Cmcic/{CmcicConfig,CardPaymentCompleted}.php');
-    $services->load('GoldenMarket\SyliusCmcicPlugin\Command\\', '../src/Command/CreateCardMethodCommand.php');
+    $services->set(CreateCardMethodCommand::class);
     $services->load('GoldenMarket\SyliusCmcicPlugin\CommandHandler\\', '../src/CommandHandler/');
     $services->load('GoldenMarket\SyliusCmcicPlugin\Notify\\', '../src/Notify/')
         ->exclude('../src/Notify/NotificationRejected.php');
