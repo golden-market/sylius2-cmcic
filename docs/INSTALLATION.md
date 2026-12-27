@@ -35,7 +35,12 @@ php bin/console sylius:payment:generate-key
 
 La commande écrit la clé à l'emplacement donné par `SYLIUS_PAYMENT_ENCRYPTION_KEY_PATH` : vérifier
 qu'il ne désigne pas une clé de test versionnée. Sauvegarder ce fichier : sans lui, la
-configuration enregistrée est illisible.
+configuration enregistrée est illisible. **Changer de clé après coup rend aussi illisible ce qui
+est déjà enregistré** : la générer avant de saisir le contrat, sinon ressaisir ensuite tous les
+moyens de paiement.
+
+L'API d'administration ne renvoie pas la clé ; une mise à jour du moyen de paiement par l'API qui
+remplace sa configuration doit donc la fournir de nouveau.
 
 ## 4. Moyen de paiement
 

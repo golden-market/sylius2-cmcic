@@ -19,7 +19,7 @@ use Twig\Environment;
 
 final class CmcicHttpResponseProviderTest extends TestCase
 {
-    /** @return iterable<string, array{string, string, string, bool}> */
+    /** @return iterable<string, array{0: string, 1: string, 2: string, 3: bool, 4?: bool}> */
     public static function requests(): iterable
     {
         yield 'open card payment' => ['new', 'new', 'cmcic', true];
@@ -27,10 +27,11 @@ final class CmcicHttpResponseProviderTest extends TestCase
         yield 'cancelled payment' => ['new', 'cancelled', 'cmcic', false];
         yield 'completed payment' => ['new', 'completed', 'cmcic', false];
         yield 'cheque chosen since' => ['new', 'new', 'offline', false];
+        yield 'another card contract chosen since' => ['new', 'new', 'cmcic', false, true];
     }
 
     #[DataProvider('requests')]
-    public function testOnlyAnOpenCardPaymentGetsAForm(string $requestState, string $paymentState, string $factory, bool $supported): void
+    public function testOnlyAnOpenCardPaymentGetsAForm(string $requestState, string $paymentState, string $factory, bool $supported, bool $otherContract = false): void
     {
         $gateway = $this->createStub(GatewayConfigInterface::class);
         $gateway->method('getFactoryName')->willReturn($factory);
@@ -44,6 +45,7 @@ final class CmcicHttpResponseProviderTest extends TestCase
         $request->method('getAction')->willReturn('capture');
         $request->method('getState')->willReturn($requestState);
         $request->method('getPayment')->willReturn($payment);
+        $request->method('getMethod')->willReturn($otherContract ? $this->createStub(PaymentMethodInterface::class) : $method);
 
         $provider = new CmcicHttpResponseProvider(new CmcicForm(new CmcicSeal()), $this->createStub(UrlGeneratorInterface::class), $this->createStub(Environment::class));
 

@@ -9,6 +9,7 @@ use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicConfig;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicForm;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicNotification;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
+use GoldenMarket\SyliusCmcicPlugin\Controller\NotifyController;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -20,6 +21,7 @@ use Sylius\Component\Payment\Model\GatewayConfigInterface;
 use Sylius\Component\Payment\Model\PaymentMethodInterface;
 use Sylius\Component\Payment\Model\PaymentRequestInterface;
 use Sylius\Component\Payment\Repository\PaymentRequestRepositoryInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 final class CmcicNotificationTest extends TestCase
 {
@@ -193,5 +195,23 @@ final class CmcicNotificationTest extends TestCase
         $method->method('getGatewayConfig')->willReturn($gateway);
 
         return $method;
+    }
+
+    public function testAMethodWithoutContractAcceptsNothing(): void
+    {
+        $config = new CmcicConfig('1234567', 'societe', self::KEY, 'test');
+        $request = $this->createStub(PaymentRequestInterface::class);
+        $request->method('getPayment')->willReturn($this->createStub(PaymentInterface::class));
+        $request->method('getMethod')->willReturn($this->method(new CmcicConfig()));
+        $requests = $this->createStub(PaymentRequestRepositoryInterface::class);
+        $requests->method('find')->willReturn($request);
+        $data = ['TPE' => '', 'texte-libre' => base64_encode('{"hash":"01a2b694-f88c-73a4-b56d-49885a93981b"}'), 'code-retour' => 'payetest'];
+        $data['MAC'] = (new CmcicSeal())->seal($data, $config);
+        $notification = new CmcicNotification(new CmcicSeal(), $this->createStub(EntityManagerInterface::class), $requests, $this->createStub(StateMachineInterface::class), new NullLogger(), $this->createStub(EventDispatcherInterface::class));
+
+        self::assertFalse($notification->receive($data));
+        // What the bank reads back when a notification is refused.
+        $response = (new NotifyController($notification))(new Request(request: $data));
+        self::assertSame("version=2\ncdr=1\n", $response->getContent());
     }
 }

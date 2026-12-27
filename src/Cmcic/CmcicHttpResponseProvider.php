@@ -36,6 +36,8 @@ final class CmcicHttpResponseProvider implements HttpResponseProviderInterface
         return PaymentRequestInterface::STATE_NEW === $paymentRequest->getState()
             && $payment instanceof PaymentInterface
             && PaymentInterface::STATE_NEW === $payment->getState()
+            // The notification is checked with the contract of the request's method.
+            && $paymentRequest->getMethod() === $payment->getMethod()
             && $this->config($payment)->isConfigured();
     }
 

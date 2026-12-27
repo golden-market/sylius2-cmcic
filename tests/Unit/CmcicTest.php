@@ -6,8 +6,11 @@ namespace Tests\GoldenMarket\SyliusCmcicPlugin\Unit;
 
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicConfig;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicForm;
+use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicGatewayType;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
+use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
 
 final class CmcicTest extends TestCase
@@ -26,6 +29,16 @@ final class CmcicTest extends TestCase
     {
         self::assertFalse((new CmcicConfig('1', 's', self::KEY, 'Production'))->isConfigured());
         self::assertFalse((new CmcicConfig('1', 's', str_repeat('z', 40), 'test'))->isConfigured());
+    }
+
+    public function testTheAdminFormRefusesAKeyThatIsNotOne(): void
+    {
+        $context = $this->createMock(ExecutionContextInterface::class);
+        $context->expects(self::once())->method('buildViolation')->willReturn($this->createStub(ConstraintViolationBuilderInterface::class));
+
+        CmcicGatewayType::checkKey(self::KEY, $context);
+        CmcicGatewayType::checkKey('', $context);
+        CmcicGatewayType::checkKey('too short', $context);
     }
 
     public function testOnlyTheWordProductionLeavesTheTestPlatform(): void
