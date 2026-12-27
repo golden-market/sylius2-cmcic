@@ -35,6 +35,8 @@ final class NotifyResponseProvider implements NotifyResponseProviderInterface
             $this->eventDispatcher->dispatch(new CardPaymentCompleted($payment));
         }
 
-        return new Response("version=2\ncdr=0\n", Response::HTTP_OK, ['Content-Type' => 'text/plain']);
+        $code = true === ($paymentRequest->getResponseData()['rejected'] ?? false) ? 1 : 0;
+
+        return new Response(sprintf("version=2\ncdr=%d\n", $code), Response::HTTP_OK, ['Content-Type' => 'text/plain']);
     }
 }

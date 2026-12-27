@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\GoldenMarket\SyliusCmcicPlugin\Unit;
 
 use Doctrine\ORM\EntityManagerInterface;
+use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicForm;
+use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
 use GoldenMarket\SyliusCmcicPlugin\Command\NotifyPaymentRequest;
 use GoldenMarket\SyliusCmcicPlugin\CommandHandler\NotifyPaymentRequestHandler;
 use GoldenMarket\SyliusCmcicPlugin\Notify\NotificationData;
@@ -54,6 +56,18 @@ final class NotifyPaymentRequestHandlerTest extends TestCase
         $this->handle($notification, $stateMachine, $logger);
     }
 
+    public function testAnUnsignedNotificationPaysNothingEvenIfItGotThrough(): void
+    {
+        $payment = $this->createStub(PaymentInterface::class);
+        $payment->method('getAmount')->willReturn(4905);
+        $payment->method('getCurrencyCode')->willReturn('EUR');
+        $payment->method('getState')->willReturn('new');
+        $stateMachine = $this->createMock(StateMachineInterface::class);
+        $stateMachine->expects(self::never())->method('apply');
+
+        $this->handle($this->request($payment, $this->method(), ['code-retour' => 'payetest', 'montant' => '49.05EUR', 'MAC' => 'bad']), $stateMachine, $this->createStub(LoggerInterface::class));
+    }
+
     /** The card was chosen, then cheque while Monetico's page was open: the card is what paid. */
     public function testTheCardIsRecordedWhenTheMethodHadChanged(): void
     {
@@ -73,6 +87,8 @@ final class NotifyPaymentRequestHandlerTest extends TestCase
     /** @param array<string, string> $data */
     private function request(PaymentInterface $payment, object $method, array $data): PaymentRequestInterface
     {
+        $data += ['TPE' => '1234567', 'reference' => CmcicForm::reference($payment)];
+        $data['MAC'] ??= (new CmcicSeal())->seal($data, $this->config());
         $request = $this->createStub(PaymentRequestInterface::class);
         $request->method('getPayment')->willReturn($payment);
         $request->method('getMethod')->willReturn($method);
@@ -87,6 +103,6 @@ final class NotifyPaymentRequestHandlerTest extends TestCase
         $provider->method('provide')->willReturn($notification);
         $data = new NotificationData($this->createStub(PaymentRequestRepositoryInterface::class));
 
-        (new NotifyPaymentRequestHandler($provider, $data, $this->createStub(EntityManagerInterface::class), $stateMachine, $logger))(new NotifyPaymentRequest('01a2b694-f88c-73a4-b56d-49885a93981b'));
+        (new NotifyPaymentRequestHandler($provider, $data, new CmcicSeal(), $this->createStub(EntityManagerInterface::class), $stateMachine, $logger))(new NotifyPaymentRequest('01a2b694-f88c-73a4-b56d-49885a93981b'));
     }
 }

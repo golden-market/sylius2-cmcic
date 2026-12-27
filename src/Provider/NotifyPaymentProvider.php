@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Request;
  * Finds the payment of a notification received on `/payment-methods/{code}`, once its seal is
  * checked with the contract of that method: nothing is written for an unsigned request.
  */
-#[AutoconfigureTag('sylius.payment_request.payment_notify_provider')]
+#[AutoconfigureTag('sylius.payment_request.payment_notify_provider', ['priority' => 100])]
 final class NotifyPaymentProvider implements NotifyPaymentProviderInterface
 {
     public function __construct(

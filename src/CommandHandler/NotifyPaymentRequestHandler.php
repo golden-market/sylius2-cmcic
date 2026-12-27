@@ -8,6 +8,7 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicConfig;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicForm;
+use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
 use GoldenMarket\SyliusCmcicPlugin\Command\NotifyPaymentRequest;
 use GoldenMarket\SyliusCmcicPlugin\Notify\NotificationData;
 use Psr\Log\LoggerInterface;
@@ -22,7 +23,7 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
 /**
  * What Monetico's server says of a payment: the only thing that marks a card payment as paid. The
- * seal was checked before this request was created. The bus runs it in one transaction.
+ * bus runs it in one transaction.
  */
 #[AsMessageHandler(bus: 'sylius.payment_request.command_bus')]
 final class NotifyPaymentRequestHandler
@@ -35,6 +36,7 @@ final class NotifyPaymentRequestHandler
     public function __construct(
         private readonly PaymentRequestProviderInterface $paymentRequestProvider,
         private readonly NotificationData $notificationData,
+        private readonly CmcicSeal $seal,
         private readonly EntityManagerInterface $entityManager,
         private readonly StateMachineInterface $stateMachine,
         private readonly LoggerInterface $logger,
@@ -53,10 +55,20 @@ final class NotifyPaymentRequestHandler
             throw new \RuntimeException('Notification without a payment or a method.');
         }
 
+        // Checked again here: another notify provider could have taken the request first.
+        $config = CmcicConfig::fromMethod($method);
+        if (!$this->seal->isSealed($data, $config) || ($data['TPE'] ?? '') !== $config->tpe || CmcicForm::reference($payment) !== ($data['reference'] ?? '')) {
+            $this->logger->error('CM-CIC notification rejected: check the contract of the card method.', ['reference' => substr($data['reference'] ?? '', 0, 12)]);
+            $this->finish($notification, PaymentRequestTransitions::TRANSITION_FAIL);
+            $notification->setResponseData(['rejected' => true]);
+
+            return;
+        }
+
         $code = strtolower($data['code-retour'] ?? '');
         $context = ['reference' => $data['reference'] ?? '', 'code' => $code];
         // Anyone can send a signed form to the test platform: it pays nothing in production.
-        if (self::PAID !== $code && !(self::PAID_TEST === $code && !CmcicConfig::fromMethod($method)->isProduction())) {
+        if (self::PAID !== $code && !(self::PAID_TEST === $code && !$config->isProduction())) {
             // A refusal closes nothing: the customer can try another card on Monetico's page.
             // "error" so that production logs, which keep little below it, keep the refusals.
             $this->logger->error('CM-CIC payment not accepted.', $context + ['reason' => $data['motifrefus'] ?? '']);
