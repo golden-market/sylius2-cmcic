@@ -7,7 +7,7 @@ composer config repositories.cmcic vcs https://github.com/golden-market/sylius2-
 composer require golden-market/sylius2-cmcic:dev-main
 ```
 
-## 2. Bundle et route
+## 2. Bundle
 
 `config/bundles.php` :
 
@@ -15,14 +15,8 @@ composer require golden-market/sylius2-cmcic:dev-main
 GoldenMarket\SyliusCmcicPlugin\GoldenMarketSyliusCmcicPlugin::class => ['all' => true],
 ```
 
-`config/routes/golden_market_cmcic.yaml` (sans préfixe de langue) :
-
-```yaml
-golden_market_cmcic:
-    resource: '@GoldenMarketSyliusCmcicPlugin/config/routes/shop.yaml'
-```
-
-Si la boutique ferme ses pages aux visiteurs, `/payment/cmcic/notify` doit rester ouverte.
+Aucune route à importer : la notification arrive sur la route Sylius `/payment-methods/{code}`.
+Si la boutique ferme ses pages aux visiteurs, cette route doit rester ouverte.
 
 ## 3. Clé de chiffrement
 
@@ -55,7 +49,14 @@ jamais réaffichée. La carte n'est proposée nulle part tant que ces champs ne 
 
 ## 5. Chez la banque
 
-Adresse de notification (« CGI2 ») : `https://<domaine>/payment/cmcic/notify`, une seule par TPE.
+Adresse de notification (« CGI2 »), une seule par TPE : `https://<domaine>/payment-methods/<code du moyen de paiement>`
+(`carte` par défaut). Elle est affichée sur la page du moyen de paiement. Un contrat par boutique :
+un moyen de paiement par contrat, chacun avec sa propre adresse.
+
+## Boutique sans pages (API)
+
+Créer la demande de paiement par l'API (`POST /api/v2/shop/orders/{token}/payment-requests`), puis
+lire `responseData.url` et `responseData.fields` et poster ces champs vers cette adresse.
 
 ## 6. Essai
 

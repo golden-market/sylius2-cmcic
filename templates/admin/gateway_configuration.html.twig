@@ -7,6 +7,11 @@
 {% endfor %}
 <div class="col-12">
     <div class="alert alert-info mb-0">
-        {{ 'golden_market_cmcic.notify'|trans }} <code>{{ url('golden_market_cmcic_notify') }}</code>
+        {% set code = hookable_metadata.context.form.vars.data.code %}
+        {% if code %}
+            {{ 'golden_market_cmcic.notify'|trans }} <code>{{ url('sylius_payment_method_notify', {code: code}) }}</code>
+        {% else %}
+            {{ 'golden_market_cmcic.notify_after_save'|trans }}
+        {% endif %}
     </div>
 </div>

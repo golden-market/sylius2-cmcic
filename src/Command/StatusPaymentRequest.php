@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace GoldenMarket\SyliusCmcicPlugin\Cmcic;
+namespace GoldenMarket\SyliusCmcicPlugin\Command;
 
 use Sylius\Bundle\PaymentBundle\Command\PaymentRequestHashAwareInterface;
 use Sylius\Bundle\PaymentBundle\Command\PaymentRequestHashAwareTrait;
 
-/** Sylius asks for a command per payment request; a card payment has nothing to prepare. */
-final class CmcicRequest implements PaymentRequestHashAwareInterface
+final class StatusPaymentRequest implements PaymentRequestHashAwareInterface
 {
     use PaymentRequestHashAwareTrait;
 

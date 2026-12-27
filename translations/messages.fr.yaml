@@ -11,3 +11,4 @@ golden_market_cmcic:
     test: "Test"
     production: "Production (paiements réels)"
     notify: "Adresse de notification (« CGI2 ») à donner à la banque :"
+    notify_after_save: "L'adresse de notification à donner à la banque s'affiche après l'enregistrement."
