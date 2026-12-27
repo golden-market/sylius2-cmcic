@@ -10,7 +10,6 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
-use Sylius\Component\Payment\Model\PaymentMethodInterface;
 use Sylius\Component\Payment\Model\PaymentRequestInterface;
 use Sylius\Component\Payment\PaymentTransitions;
 use Sylius\Component\Payment\Repository\PaymentRequestRepositoryInterface;
@@ -88,8 +87,8 @@ final class CmcicNotification
                 return false;
             }
             // The customer chose another method after Monetico's page was opened: it was the card.
-            $method = $request?->getMethod();
-            if ($method instanceof PaymentMethodInterface && $method !== $payment->getMethod()) {
+            $method = $request->getMethod();
+            if ($method !== $payment->getMethod()) {
                 $this->logger->warning('CM-CIC paid a payment whose method had changed: the card is recorded.', $context);
                 $payment->setMethod($method);
             }
