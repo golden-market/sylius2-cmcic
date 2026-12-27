@@ -27,7 +27,16 @@ final class CmcicHttpResponseProvider implements HttpResponseProviderInterface
 
     public function supports(Request $request, PaymentRequestInterface $paymentRequest): bool
     {
-        return PaymentRequestInterface::ACTION_CAPTURE === $paymentRequest->getAction() && $this->config->isConfigured();
+        if (PaymentRequestInterface::ACTION_CAPTURE !== $paymentRequest->getAction() || !$this->config->isConfigured()) {
+            return false;
+        }
+        // An old address must not take money: cancelled order, or another method chosen since.
+        $payment = $paymentRequest->getPayment();
+
+        return PaymentRequestInterface::STATE_NEW === $paymentRequest->getState()
+            && $payment instanceof PaymentInterface
+            && PaymentInterface::STATE_NEW === $payment->getState()
+            && CmcicConfig::GATEWAY === $payment->getMethod()?->getGatewayConfig()?->getFactoryName();
     }
 
     public function getResponse(Request $request, PaymentRequestInterface $paymentRequest): Response

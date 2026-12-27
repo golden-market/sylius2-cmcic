@@ -23,7 +23,9 @@ final class CmcicSeal
             $pairs[] = $name . '=' . $value;
         }
 
-        return hash_hmac('sha1', implode('*', $pairs), $this->binaryKey());
+        $key = $this->config->binaryKey() ?? throw new \RuntimeException('MONETICO_KEY is not a valid Monetico key.');
+
+        return hash_hmac('sha1', implode('*', $pairs), $key);
     }
 
     /** @param array<string, string> $fields as received, with their MAC */
@@ -33,26 +35,5 @@ final class CmcicSeal
         unset($fields['MAC']);
 
         return $this->config->isConfigured() && hash_equals($this->seal($fields), $seal);
-    }
-
-    /** The key given by the bank ends with two characters that are recoded before use. */
-    private function binaryKey(): string
-    {
-        $key = $this->config->key;
-        $start = substr($key, 0, 38);
-        $end = substr($key, 38, 2) . '00';
-        $first = ord($end);
-
-        if ($first > 70 && $first < 97) {
-            $start .= chr($first - 23) . $end[1];
-        } elseif ('M' === $end[1]) {
-            $start .= $end[0] . '0';
-        } else {
-            $start .= substr($end, 0, 2);
-        }
-
-        $binary = ctype_xdigit($start) ? hex2bin($start) : false;
-
-        return false !== $binary ? $binary : throw new \RuntimeException('MONETICO_KEY is not a valid Monetico key.');
     }
 }

@@ -22,6 +22,12 @@ final class CmcicTest extends TestCase
         self::assertFalse((new CmcicConfig('', 'societe', self::KEY, 'test'))->isConfigured());
     }
 
+    public function testAMistypedModeOrKeyOffersNoCard(): void
+    {
+        self::assertFalse((new CmcicConfig('1', 's', self::KEY, 'Production'))->isConfigured());
+        self::assertFalse((new CmcicConfig('1', 's', str_repeat('z', 40), 'test'))->isConfigured());
+    }
+
     public function testOnlyTheWordProductionLeavesTheTestPlatform(): void
     {
         self::assertStringContainsString('/test/', (new CmcicConfig('1', 's', self::KEY, 'prod'))->paymentUrl());

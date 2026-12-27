@@ -33,7 +33,7 @@ Dans `.env.local` du serveur, jamais dans le dépôt :
 | `MONETICO_TPE` | numéro de TPE |
 | `MONETICO_SOCIETE` | code société |
 | `MONETICO_KEY` | clé de 40 caractères remise par la banque |
-| `MONETICO_MODE` | `test` (défaut) ou `production` |
+| `MONETICO_MODE` | `test` (défaut) ou `production`, écrit exactement ainsi (sinon la carte n'est pas proposée) ; **mettre `production` à la mise en ligne** |
 
 Puis `php bin/console cache:clear`.
 

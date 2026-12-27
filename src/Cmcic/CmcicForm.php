@@ -48,7 +48,8 @@ final class CmcicForm
             'TPE' => $this->config->tpe,
             'societe' => $this->config->company,
             'version' => '3.0',
-            'lgue' => 'FR',
+            // Only French and English are used by the shops.
+            'lgue' => str_starts_with((string) $order->getLocaleCode(), 'en') ? 'EN' : 'FR',
             'date' => $now->format('d/m/Y:H:i:s'),
             'montant' => self::amount($payment),
             'reference' => self::reference($payment),

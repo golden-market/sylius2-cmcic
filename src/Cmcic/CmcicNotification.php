@@ -6,9 +6,11 @@ namespace GoldenMarket\SyliusCmcicPlugin\Cmcic;
 
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
+use Sylius\Component\Payment\Model\PaymentMethodInterface;
 use Sylius\Component\Payment\Model\PaymentRequestInterface;
 use Sylius\Component\Payment\PaymentTransitions;
 use Sylius\Component\Payment\Repository\PaymentRequestRepositoryInterface;
@@ -32,6 +34,7 @@ final class CmcicNotification
         private readonly PaymentRequestRepositoryInterface $paymentRequests,
         private readonly StateMachineInterface $stateMachine,
         private readonly LoggerInterface $logger,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -57,37 +60,62 @@ final class CmcicNotification
         // Anyone can send a signed form to the test platform: it pays nothing in production.
         if (self::PAID !== $code && !(self::PAID_TEST === $code && !$this->config->isProduction())) {
             // A refusal closes nothing: the customer can try another card on Monetico's page.
-            $this->logger->info('CM-CIC payment not accepted.', $context + ['reason' => $data['motifrefus'] ?? '']);
+            // "error" so that production logs, which keep little below it, keep the refusals.
+            $this->logger->error('CM-CIC payment not accepted.', $context + ['reason' => $data['motifrefus'] ?? '']);
 
             return true;
         }
 
-        $this->entityManager->wrapInTransaction(function () use ($payment, $data, $context): void {
+        $request = $this->paymentRequest($data['texte-libre'] ?? '');
+        $completed = $this->entityManager->wrapInTransaction(function () use ($payment, $request, $data, $context): bool {
             $this->entityManager->refresh($payment, LockMode::PESSIMISTIC_WRITE);
             if (PaymentInterface::STATE_COMPLETED === $payment->getState()) {
-                return;
+                // The same notification again is normal; money taken on top of another payment is not.
+                if (($payment->getDetails()['cmcic']['numauto'] ?? null) !== ($data['numauto'] ?? '')) {
+                    $this->logger->critical('CM-CIC took money for a payment already completed: check it by hand.', $context);
+                }
+
+                return false;
             }
             if (CmcicForm::amount($payment) !== ($data['montant'] ?? '') || !$this->stateMachine->can($payment, PaymentTransitions::GRAPH, PaymentTransitions::TRANSITION_COMPLETE)) {
                 $this->logger->critical('CM-CIC took money that the order does not expect: check it by hand.', $context + ['montant' => $data['montant'] ?? '']);
 
-                return;
+                return false;
             }
-            $payment->setDetails(['cmcic' => array_intersect_key($data, array_flip(['reference', 'montant', 'code-retour', 'date', 'numauto']))]);
+            // The customer chose another method after Monetico's page was opened: it was the card.
+            $method = $request?->getMethod();
+            if ($method instanceof PaymentMethodInterface && $method !== $payment->getMethod()) {
+                $this->logger->warning('CM-CIC paid a payment whose method had changed: the card is recorded.', $context);
+                $payment->setMethod($method);
+            }
+            $payment->setDetails(['cmcic' => ['numauto' => $data['numauto'] ?? ''] + array_intersect_key($data, array_flip(['reference', 'montant', 'code-retour', 'date']))]);
             $this->stateMachine->apply($payment, PaymentTransitions::GRAPH, PaymentTransitions::TRANSITION_COMPLETE);
+
+            return true;
         });
+        // Once saved, so that an e-mail never announces a payment that was rolled back.
+        if ($completed) {
+            $this->eventDispatcher->dispatch(new CardPaymentCompleted($payment));
+        }
 
         return true;
     }
 
     private function payment(string $text): ?PaymentInterface
     {
+        $payment = $this->paymentRequest($text)?->getPayment();
+
+        return $payment instanceof PaymentInterface ? $payment : null;
+    }
+
+    private function paymentRequest(string $text): ?PaymentRequestInterface
+    {
         $decoded = json_decode((string) base64_decode($text, true), true);
         $hash = is_array($decoded) ? ($decoded['hash'] ?? null) : null;
         if (!is_string($hash) || !Uuid::isValid($hash)) {
             return null;
         }
-        $payment = $this->paymentRequests->find(Uuid::fromString($hash))?->getPayment();
 
-        return $payment instanceof PaymentInterface ? $payment : null;
+        return $this->paymentRequests->find(Uuid::fromString($hash));
     }
 }

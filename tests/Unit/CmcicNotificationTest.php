@@ -11,6 +11,7 @@ use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicNotification;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\NullLogger;
 use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
@@ -52,6 +53,9 @@ final class CmcicNotificationTest extends TestCase
         $stateMachine->method('can')->willReturn(true);
         $stateMachine->expects(self::exactly($completions))->method('apply');
 
+        $events = $this->createMock(EventDispatcherInterface::class);
+        $events->expects(self::exactly($completions))->method('dispatch');
+
         $seal = new CmcicSeal($config);
         $data = [
             'TPE' => '1234567',
@@ -62,6 +66,62 @@ final class CmcicNotificationTest extends TestCase
         ];
         $data['MAC'] = $seal->seal($data);
 
-        self::assertTrue((new CmcicNotification($config, $seal, $entityManager, $requests, $stateMachine, new NullLogger()))->receive($data));
+        self::assertTrue((new CmcicNotification($config, $seal, $entityManager, $requests, $stateMachine, new NullLogger(), $events))->receive($data));
+    }
+
+    /** @return iterable<string, array{array<string, string>, bool, bool}> data changed, signed again, expected answer */
+    public static function ignored(): iterable
+    {
+        yield 'bad signature' => [['MAC' => 'bad'], false, false];
+        yield 'another terminal' => [['TPE' => '7654321'], true, false];
+        yield 'another reference' => [['reference' => 'P00000000001'], true, true];
+        yield 'no payment named' => [['texte-libre' => ''], true, true];
+    }
+
+    /** @param array<string, string> $change */
+    #[DataProvider('ignored')]
+    public function testNothingIsCompletedOtherwise(array $change, bool $sign, bool $answer): void
+    {
+        $this->receive('new', $change, $sign, $answer);
+    }
+
+    public function testACompletedPaymentIsNotCompletedTwice(): void
+    {
+        $this->receive('completed', [], true, true);
+    }
+
+    /** @param array<string, string> $change */
+    private function receive(string $state, array $change, bool $sign, bool $answer): void
+    {
+        $config = new CmcicConfig('1234567', 'societe', self::KEY, 'test');
+        $payment = $this->createStub(PaymentInterface::class);
+        $payment->method('getId')->willReturn(42);
+        $payment->method('getAmount')->willReturn(4905);
+        $payment->method('getCurrencyCode')->willReturn('EUR');
+        $payment->method('getState')->willReturn($state);
+        $request = $this->createStub(PaymentRequestInterface::class);
+        $request->method('getPayment')->willReturn($payment);
+        $requests = $this->createStub(PaymentRequestRepositoryInterface::class);
+        $requests->method('find')->willReturn($request);
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $entityManager->method('wrapInTransaction')->willReturnCallback(static fn (callable $work): mixed => $work());
+        $stateMachine = $this->createMock(StateMachineInterface::class);
+        $stateMachine->method('can')->willReturn(true);
+        $stateMachine->expects(self::never())->method('apply');
+
+        $seal = new CmcicSeal($config);
+        $data = $change + [
+            'TPE' => '1234567',
+            'montant' => '49.05EUR',
+            'reference' => CmcicForm::reference($payment),
+            'texte-libre' => base64_encode('{"hash":"01a2b694-f88c-73a4-b56d-49885a93981b"}'),
+            'code-retour' => 'payetest',
+        ];
+        if ($sign) {
+            $data['MAC'] = $seal->seal($data);
+        }
+        $notification = new CmcicNotification($config, $seal, $entityManager, $requests, $stateMachine, new NullLogger(), $this->createStub(EventDispatcherInterface::class));
+
+        self::assertSame($answer, $notification->receive($data));
     }
 }
