@@ -1,0 +1,5 @@
+Proprietary. Internal use in Golden Market projects only.
+
+The Monetico seal and the outline of the gateway are adapted from
+https://github.com/lake-dynamics/SyliusMoneticoPlugin, whose composer.json declares the MIT licence
+(commit 7109812; the repository ships no licence text).

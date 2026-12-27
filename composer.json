@@ -1,0 +1,29 @@
+{
+    "name": "golden-market/sylius2-cmcic",
+    "type": "sylius-plugin",
+    "description": "Card payment with CM-CIC (Monetico) for Sylius 2.",
+    "keywords": ["sylius", "sylius-plugin", "payment", "cm-cic", "monetico"],
+    "license": "proprietary",
+    "require": {
+        "php": "^8.2",
+        "sylius/sylius": "^2.2"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": false,
+            "php-http/discovery": false,
+            "symfony/flex": false,
+            "symfony/runtime": false
+        }
+    },
+    "autoload": {
+        "psr-4": { "GoldenMarket\\SyliusCmcicPlugin\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "Tests\\GoldenMarket\\SyliusCmcicPlugin\\": "tests/" }
+    }
+}

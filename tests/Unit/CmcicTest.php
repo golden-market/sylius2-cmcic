@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\GoldenMarket\SyliusCmcicPlugin\Unit;
+
+use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicConfig;
+use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicForm;
+use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
+use PHPUnit\Framework\TestCase;
+use Sylius\Component\Core\Model\PaymentInterface;
+
+final class CmcicTest extends TestCase
+{
+    /** Not a real key. */
+    private const KEY = '0123456789ABCDEF0123456789ABCDEF01234567';
+
+    public function testTheCardNeedsTheThreeValues(): void
+    {
+        self::assertTrue($this->config()->isConfigured());
+        self::assertFalse((new CmcicConfig('1234567', 'societe', '', 'test'))->isConfigured());
+        self::assertFalse((new CmcicConfig('', 'societe', self::KEY, 'test'))->isConfigured());
+    }
+
+    public function testOnlyTheWordProductionLeavesTheTestPlatform(): void
+    {
+        self::assertStringContainsString('/test/', (new CmcicConfig('1', 's', self::KEY, 'prod'))->paymentUrl());
+        self::assertStringNotContainsString('/test/', (new CmcicConfig('1', 's', self::KEY, 'production'))->paymentUrl());
+    }
+
+    public function testASealHoldsForTheSameFieldsOnly(): void
+    {
+        $seal = new CmcicSeal($this->config());
+        $fields = ['montant' => '12.00EUR', 'TPE' => '1234567'];
+        $fields['MAC'] = strtoupper($seal->seal($fields));
+
+        self::assertTrue($seal->isSealed($fields));
+        self::assertFalse($seal->isSealed(['montant' => '1.00EUR'] + $fields));
+        self::assertFalse($seal->isSealed(['TPE' => '1234567']));
+    }
+
+    /** The last two characters of the key are recoded: "67" stays, the fields are sorted by name. */
+    public function testTheSealIsAnHmacOfTheSortedFields(): void
+    {
+        $seal = new CmcicSeal($this->config());
+
+        self::assertSame(
+            hash_hmac('sha1', 'TPE=1*montant=2', (string) hex2bin(self::KEY)),
+            $seal->seal(['montant' => '2', 'TPE' => '1']),
+        );
+    }
+
+    public function testAmountAndReference(): void
+    {
+        $payment = $this->createStub(PaymentInterface::class);
+        $payment->method('getAmount')->willReturn(4905);
+        $payment->method('getCurrencyCode')->willReturn('EUR');
+        $payment->method('getId')->willReturn(42);
+
+        self::assertSame('49.05EUR', CmcicForm::amount($payment));
+        self::assertSame('P00000000042', CmcicForm::reference($payment));
+    }
+
+    private function config(): CmcicConfig
+    {
+        return new CmcicConfig('1234567', 'societe', self::KEY, 'test');
+    }
+}

@@ -1,0 +1,4 @@
+golden_market_cmcic:
+    gateway: "Carte bancaire CM-CIC (Monetico)"
+    redirect: "Redirection vers la page de paiement sécurisée…"
+    continue: "Continuer"

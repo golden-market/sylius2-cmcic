@@ -1,0 +1,6 @@
+# Imported by the host shop, without a locale prefix: Monetico's server calls one address.
+golden_market_cmcic_notify:
+    path: /payment/cmcic/notify
+    methods: [POST]
+    defaults:
+        _controller: GoldenMarket\SyliusCmcicPlugin\Controller\NotifyController

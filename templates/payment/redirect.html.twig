@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="{{ app.request.locale|split('_')|first }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ 'golden_market_cmcic.redirect'|trans }}</title>
+</head>
+<body style="font-family: sans-serif; text-align: center; padding: 3rem 1rem">
+    <form id="cmcic" action="{{ url }}" method="post">
+        {% for name, value in fields %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        <p>{{ 'golden_market_cmcic.redirect'|trans }}</p>
+        <button type="submit">{{ 'golden_market_cmcic.continue'|trans }}</button>
+    </form>
+    <script>document.getElementById('cmcic').submit();</script>
+</body>
+</html>
