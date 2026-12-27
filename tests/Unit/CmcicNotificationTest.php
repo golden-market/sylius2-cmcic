@@ -12,9 +12,11 @@ use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
+use Sylius\Component\Payment\Model\PaymentMethodInterface;
 use Sylius\Component\Payment\Model\PaymentRequestInterface;
 use Sylius\Component\Payment\Repository\PaymentRequestRepositoryInterface;
 
@@ -123,5 +125,61 @@ final class CmcicNotificationTest extends TestCase
         $notification = new CmcicNotification($config, $seal, $entityManager, $requests, $stateMachine, new NullLogger(), $this->createStub(EventDispatcherInterface::class));
 
         self::assertSame($answer, $notification->receive($data));
+    }
+
+    /** The card was chosen, then cheque while Monetico's page was open: the card is what paid. */
+    public function testTheCardIsRecordedWhenTheMethodHadChanged(): void
+    {
+        $card = $this->createStub(PaymentMethodInterface::class);
+        $payment = $this->createMock(PaymentInterface::class);
+        $payment->method('getId')->willReturn(42);
+        $payment->method('getAmount')->willReturn(4905);
+        $payment->method('getCurrencyCode')->willReturn('EUR');
+        $payment->method('getState')->willReturn('new');
+        $payment->method('getMethod')->willReturn($this->createStub(PaymentMethodInterface::class));
+        $payment->expects(self::once())->method('setMethod')->with($card);
+
+        $this->notify($payment, $card, new NullLogger(), 'A1');
+    }
+
+    public function testASecondAuthorisationIsReported(): void
+    {
+        $payment = $this->createStub(PaymentInterface::class);
+        $payment->method('getId')->willReturn(42);
+        $payment->method('getState')->willReturn('completed');
+        $payment->method('getDetails')->willReturn(['cmcic' => ['numauto' => 'A1']]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('critical');
+
+        $this->notify($payment, null, $logger, 'B2');
+    }
+
+    private function notify(PaymentInterface $payment, ?PaymentMethodInterface $requested, LoggerInterface $logger, string $numauto): void
+    {
+        $config = new CmcicConfig('1234567', 'societe', self::KEY, 'test');
+        $request = $this->createStub(PaymentRequestInterface::class);
+        $request->method('getPayment')->willReturn($payment);
+        if (null !== $requested) {
+            $request->method('getMethod')->willReturn($requested);
+        }
+        $requests = $this->createStub(PaymentRequestRepositoryInterface::class);
+        $requests->method('find')->willReturn($request);
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $entityManager->method('wrapInTransaction')->willReturnCallback(static fn (callable $work): mixed => $work());
+        $stateMachine = $this->createStub(StateMachineInterface::class);
+        $stateMachine->method('can')->willReturn(true);
+
+        $seal = new CmcicSeal($config);
+        $data = [
+            'TPE' => '1234567',
+            'montant' => '49.05EUR',
+            'reference' => CmcicForm::reference($payment),
+            'texte-libre' => base64_encode('{"hash":"01a2b694-f88c-73a4-b56d-49885a93981b"}'),
+            'code-retour' => 'payetest',
+            'numauto' => $numauto,
+        ];
+        $data['MAC'] = $seal->seal($data);
+
+        (new CmcicNotification($config, $seal, $entityManager, $requests, $stateMachine, $logger, $this->createStub(EventDispatcherInterface::class)))->receive($data);
     }
 }

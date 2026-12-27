@@ -46,6 +46,9 @@ final class CmcicNotification
     public function receive(array $data): bool
     {
         if (!$this->seal->isSealed($data) || ($data['TPE'] ?? '') !== $this->config->tpe) {
+            // Money may have been taken: a wrong key or terminal number must not stay silent.
+            $this->logger->error('CM-CIC notification rejected: check MONETICO_TPE and MONETICO_KEY.', ['reference' => substr($data['reference'] ?? '', 0, 12)]);
+
             return false;
         }
 
@@ -71,7 +74,8 @@ final class CmcicNotification
             $this->entityManager->refresh($payment, LockMode::PESSIMISTIC_WRITE);
             if (PaymentInterface::STATE_COMPLETED === $payment->getState()) {
                 // The same notification again is normal; money taken on top of another payment is not.
-                if (($payment->getDetails()['cmcic']['numauto'] ?? null) !== ($data['numauto'] ?? '')) {
+                $recorded = $payment->getDetails()['cmcic'] ?? null;
+                if (!is_array($recorded) || ($recorded['numauto'] ?? null) !== ($data['numauto'] ?? '')) {
                     $this->logger->critical('CM-CIC took money for a payment already completed: check it by hand.', $context);
                 }
 
