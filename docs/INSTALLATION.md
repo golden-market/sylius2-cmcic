@@ -24,24 +24,29 @@ golden_market_cmcic:
 
 Si la boutique ferme ses pages aux visiteurs, `/payment/cmcic/notify` doit rester ouverte.
 
-## 3. Identifiants
+## 3. Clé de chiffrement
 
-Dans `.env.local` du serveur, jamais dans le dépôt :
+Sylius chiffre en base la configuration des moyens de paiement. Chaque serveur a sa propre clé,
+hors dépôt :
 
-| Variable | Valeur |
-|---|---|
-| `MONETICO_TPE` | numéro de TPE |
-| `MONETICO_SOCIETE` | code société |
-| `MONETICO_KEY` | clé de 40 caractères remise par la banque |
-| `MONETICO_MODE` | `test` (défaut) ou `production`, écrit exactement ainsi (sinon la carte n'est pas proposée) ; **mettre `production` à la mise en ligne** |
+```bash
+php bin/console sylius:payment:generate-key
+```
 
-Puis `php bin/console cache:clear`.
+La commande écrit la clé à l'emplacement donné par `SYLIUS_PAYMENT_ENCRYPTION_KEY_PATH` : vérifier
+qu'il ne désigne pas une clé de test versionnée. Sauvegarder ce fichier : sans lui, la
+configuration enregistrée est illisible.
 
 ## 4. Moyen de paiement
 
 ```bash
 php bin/console golden-market:cmcic:create-method <CODE_CANAL>... --apply
 ```
+
+Puis, dans l'admin, **Configuration > Moyens de paiement > Carte bancaire** : numéro de TPE, code
+société, clé de 40 caractères remise par la banque, plateforme (test ou production). La clé n'est
+jamais réaffichée. La carte n'est proposée nulle part tant que ces champs ne sont pas remplis.
+**Choisir « Production » à la mise en ligne.**
 
 ## 5. Chez la banque
 

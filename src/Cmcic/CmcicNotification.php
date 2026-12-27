@@ -27,7 +27,6 @@ final class CmcicNotification
 
     /** @param PaymentRequestRepositoryInterface<PaymentRequestInterface> $paymentRequests */
     public function __construct(
-        private readonly CmcicConfig $config,
         private readonly CmcicSeal $seal,
         private readonly EntityManagerInterface $entityManager,
         #[Autowire(service: 'sylius.repository.payment_request')]
@@ -41,27 +40,30 @@ final class CmcicNotification
     /**
      * @param array<string, string> $data
      *
-     * @return bool false when the data was not signed by Monetico
+     * @return bool false when the data was not signed with the contract of a known payment
      */
     public function receive(array $data): bool
     {
-        if (!$this->seal->isSealed($data) || ($data['TPE'] ?? '') !== $this->config->tpe) {
+        // The contract to check the seal with is the one of the method this payment was asked on.
+        $request = $this->paymentRequest($data['texte-libre'] ?? '');
+        $payment = $request?->getPayment();
+        $config = CmcicConfig::fromMethod($request?->getMethod());
+        if (!$payment instanceof PaymentInterface || !$this->seal->isSealed($data, $config) || ($data['TPE'] ?? '') !== $config->tpe) {
             // Money may have been taken: a wrong key or terminal number must not stay silent.
-            $this->logger->error('CM-CIC notification rejected: check MONETICO_TPE and MONETICO_KEY.', ['reference' => substr($data['reference'] ?? '', 0, 12)]);
+            $this->logger->error('CM-CIC notification rejected: check the contract of the card method.', ['reference' => substr($data['reference'] ?? '', 0, 12)]);
 
             return false;
         }
 
         $code = strtolower($data['code-retour'] ?? '');
         $context = ['reference' => $data['reference'] ?? '', 'code' => $code];
-        $payment = $this->payment($data['texte-libre'] ?? '');
-        if (null === $payment || CmcicForm::reference($payment) !== ($data['reference'] ?? '')) {
+        if (CmcicForm::reference($payment) !== ($data['reference'] ?? '')) {
             $this->logger->critical('CM-CIC notification for an unknown payment.', $context);
 
             return true;
         }
         // Anyone can send a signed form to the test platform: it pays nothing in production.
-        if (self::PAID !== $code && !(self::PAID_TEST === $code && !$this->config->isProduction())) {
+        if (self::PAID !== $code && !(self::PAID_TEST === $code && !$config->isProduction())) {
             // A refusal closes nothing: the customer can try another card on Monetico's page.
             // "error" so that production logs, which keep little below it, keep the refusals.
             $this->logger->error('CM-CIC payment not accepted.', $context + ['reason' => $data['motifrefus'] ?? '']);
@@ -69,7 +71,6 @@ final class CmcicNotification
             return true;
         }
 
-        $request = $this->paymentRequest($data['texte-libre'] ?? '');
         $completed = $this->entityManager->wrapInTransaction(function () use ($payment, $request, $data, $context): bool {
             $this->entityManager->refresh($payment, LockMode::PESSIMISTIC_WRITE);
             if (PaymentInterface::STATE_COMPLETED === $payment->getState()) {
@@ -103,13 +104,6 @@ final class CmcicNotification
         }
 
         return true;
-    }
-
-    private function payment(string $text): ?PaymentInterface
-    {
-        $payment = $this->paymentRequest($text)?->getPayment();
-
-        return $payment instanceof PaymentInterface ? $payment : null;
     }
 
     private function paymentRequest(string $text): ?PaymentRequestInterface

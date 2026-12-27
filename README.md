@@ -10,8 +10,8 @@ Installation : [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 Ce que fait le plugin :
 
-- passerelle `cmcic` (Payment Request, sans Payum) ; les identifiants sont des variables d'environnement, rien en base ;
-- carte proposée nulle part tant que les identifiants manquent ;
+- passerelle `cmcic` (Payment Request, sans Payum) ; le contrat (TPE, société, clé, plateforme) se saisit sur le moyen de paiement dans l'admin, stocké chiffré ;
+- carte proposée nulle part tant que le contrat n'est pas saisi ;
 - notification serveur : signature, TPE et montant vérifiés, `payetest` ignoré en production, traitement unique ;
 - un refus ne clôt pas le paiement (le client peut réessayer).
 

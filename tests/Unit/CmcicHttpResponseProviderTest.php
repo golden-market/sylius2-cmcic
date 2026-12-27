@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\GoldenMarket\SyliusCmcicPlugin\Unit;
 
-use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicConfig;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicForm;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicHttpResponseProvider;
 use GoldenMarket\SyliusCmcicPlugin\Cmcic\CmcicSeal;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Sylius\Bundle\PayumBundle\Model\GatewayConfigInterface;
+use Sylius\Component\Payment\Model\GatewayConfigInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
-use Sylius\Component\Core\Model\PaymentMethodInterface;
+use Sylius\Component\Payment\Model\PaymentMethodInterface;
 use Sylius\Component\Payment\Model\PaymentRequestInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -35,6 +34,7 @@ final class CmcicHttpResponseProviderTest extends TestCase
     {
         $gateway = $this->createStub(GatewayConfigInterface::class);
         $gateway->method('getFactoryName')->willReturn($factory);
+        $gateway->method('getConfig')->willReturn(['tpe' => '1', 'company' => 's', 'key' => '0123456789ABCDEF0123456789ABCDEF01234567', 'mode' => 'test']);
         $method = $this->createStub(PaymentMethodInterface::class);
         $method->method('getGatewayConfig')->willReturn($gateway);
         $payment = $this->createStub(PaymentInterface::class);
@@ -45,8 +45,7 @@ final class CmcicHttpResponseProviderTest extends TestCase
         $request->method('getState')->willReturn($requestState);
         $request->method('getPayment')->willReturn($payment);
 
-        $config = new CmcicConfig('1', 's', '0123456789ABCDEF0123456789ABCDEF01234567', 'test');
-        $provider = new CmcicHttpResponseProvider($config, new CmcicForm($config, new CmcicSeal($config)), $this->createStub(UrlGeneratorInterface::class), $this->createStub(Environment::class));
+        $provider = new CmcicHttpResponseProvider(new CmcicForm(new CmcicSeal()), $this->createStub(UrlGeneratorInterface::class), $this->createStub(Environment::class));
 
         self::assertSame($supported, $provider->supports(new Request(), $request));
     }

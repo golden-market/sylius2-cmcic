@@ -9,27 +9,21 @@ use Sylius\Component\Payment\Model\PaymentMethodInterface;
 use Sylius\Component\Payment\Resolver\PaymentMethodsResolverInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 
-/** The card is offered nowhere until the Monetico keys are set. */
+/** The card is offered nowhere until its contract is typed in the admin. */
 #[AsDecorator('sylius.resolver.payment_methods')]
 final class CmcicMethodsResolver implements PaymentMethodsResolverInterface
 {
     public function __construct(
         private readonly PaymentMethodsResolverInterface $inner,
-        private readonly CmcicConfig $config,
     ) {
     }
 
     /** @return PaymentMethodInterface[] */
     public function getSupportedMethods(PaymentInterface $subject): array
     {
-        $methods = $this->inner->getSupportedMethods($subject);
-        if ($this->config->isConfigured()) {
-            return $methods;
-        }
-
         return array_values(array_filter(
-            $methods,
-            static fn (PaymentMethodInterface $method): bool => CmcicConfig::GATEWAY !== $method->getGatewayConfig()?->getFactoryName(),
+            $this->inner->getSupportedMethods($subject),
+            static fn (PaymentMethodInterface $method): bool => !CmcicConfig::isCard($method) || CmcicConfig::fromMethod($method)->isConfigured(),
         ));
     }
 

@@ -26,7 +26,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
   php bin/console golden-market:cmcic:create-method WEB CE           (dry run)
   php bin/console golden-market:cmcic:create-method WEB CE --apply
 
-An existing method of the same code is left untouched.
+An existing method of the same code is left untouched. The card is offered once its contract is
+typed on the method in the admin.
 HELP
 )]
 final class CreateCardMethodCommand extends Command

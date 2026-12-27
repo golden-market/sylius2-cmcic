@@ -36,23 +36,23 @@ final class CmcicTest extends TestCase
 
     public function testASealHoldsForTheSameFieldsOnly(): void
     {
-        $seal = new CmcicSeal($this->config());
+        $seal = new CmcicSeal();
         $fields = ['montant' => '12.00EUR', 'TPE' => '1234567'];
-        $fields['MAC'] = strtoupper($seal->seal($fields));
+        $fields['MAC'] = strtoupper($seal->seal($fields, $this->config()));
 
-        self::assertTrue($seal->isSealed($fields));
-        self::assertFalse($seal->isSealed(['montant' => '1.00EUR'] + $fields));
-        self::assertFalse($seal->isSealed(['TPE' => '1234567']));
+        self::assertTrue($seal->isSealed($fields, $this->config()));
+        self::assertFalse($seal->isSealed(['montant' => '1.00EUR'] + $fields, $this->config()));
+        self::assertFalse($seal->isSealed(['TPE' => '1234567'], $this->config()));
     }
 
     /** The last two characters of the key are recoded: "67" stays, the fields are sorted by name. */
     public function testTheSealIsAnHmacOfTheSortedFields(): void
     {
-        $seal = new CmcicSeal($this->config());
+        $seal = new CmcicSeal();
 
         self::assertSame(
             hash_hmac('sha1', 'TPE=1*montant=2', (string) hex2bin(self::KEY)),
-            $seal->seal(['montant' => '2', 'TPE' => '1']),
+            $seal->seal(['montant' => '2', 'TPE' => '1'], $this->config()),
         );
     }
 

@@ -12,7 +12,6 @@ use Sylius\Component\Core\Model\PaymentInterface;
 final class CmcicForm
 {
     public function __construct(
-        private readonly CmcicConfig $config,
         private readonly CmcicSeal $seal,
     ) {
     }
@@ -31,7 +30,7 @@ final class CmcicForm
     }
 
     /** @return array<string, string> */
-    public function fields(PaymentInterface $payment, string $returnUrl, string $hash, \DateTimeInterface $now): array
+    public function fields(PaymentInterface $payment, CmcicConfig $config, string $returnUrl, string $hash, \DateTimeInterface $now): array
     {
         $order = $payment->getOrder();
         if (!$order instanceof OrderInterface) {
@@ -45,8 +44,8 @@ final class CmcicForm
         $shipping = $order->getShippingAddress();
 
         $fields = [
-            'TPE' => $this->config->tpe,
-            'societe' => $this->config->company,
+            'TPE' => $config->tpe,
+            'societe' => $config->company,
             'version' => '3.0',
             // Only French and English are used by the shops.
             'lgue' => str_starts_with((string) $order->getLocaleCode(), 'en') ? 'EN' : 'FR',
@@ -62,7 +61,7 @@ final class CmcicForm
             'url_retour_ok' => $returnUrl,
             'url_retour_err' => $returnUrl,
         ];
-        $fields['MAC'] = $this->seal->seal($fields);
+        $fields['MAC'] = $this->seal->seal($fields, $config);
 
         return $fields;
     }

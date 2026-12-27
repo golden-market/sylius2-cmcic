@@ -6,6 +6,7 @@ namespace GoldenMarket\SyliusCmcicPlugin\Cmcic;
 
 use Sylius\Bundle\PaymentBundle\Provider\HttpResponseProviderInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
+use Sylius\Component\Payment\Model\PaymentMethodInterface;
 use Sylius\Component\Payment\Model\PaymentRequestInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,7 +19,6 @@ use Twig\Environment;
 final class CmcicHttpResponseProvider implements HttpResponseProviderInterface
 {
     public function __construct(
-        private readonly CmcicConfig $config,
         private readonly CmcicForm $form,
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly Environment $twig,
@@ -27,7 +27,7 @@ final class CmcicHttpResponseProvider implements HttpResponseProviderInterface
 
     public function supports(Request $request, PaymentRequestInterface $paymentRequest): bool
     {
-        if (PaymentRequestInterface::ACTION_CAPTURE !== $paymentRequest->getAction() || !$this->config->isConfigured()) {
+        if (PaymentRequestInterface::ACTION_CAPTURE !== $paymentRequest->getAction()) {
             return false;
         }
         // An old address must not take money: cancelled order, or another method chosen since.
@@ -36,7 +36,7 @@ final class CmcicHttpResponseProvider implements HttpResponseProviderInterface
         return PaymentRequestInterface::STATE_NEW === $paymentRequest->getState()
             && $payment instanceof PaymentInterface
             && PaymentInterface::STATE_NEW === $payment->getState()
-            && CmcicConfig::GATEWAY === $payment->getMethod()?->getGatewayConfig()?->getFactoryName();
+            && $this->config($payment)->isConfigured();
     }
 
     public function getResponse(Request $request, PaymentRequestInterface $paymentRequest): Response
@@ -45,12 +45,20 @@ final class CmcicHttpResponseProvider implements HttpResponseProviderInterface
         if (!$payment instanceof PaymentInterface) {
             throw new \RuntimeException('Payment request without a payment.');
         }
+        $config = $this->config($payment);
         $hash = (string) $paymentRequest->getHash()?->toRfc4122();
         $returnUrl = $this->urlGenerator->generate('sylius_shop_order_after_pay', ['hash' => $hash], UrlGeneratorInterface::ABSOLUTE_URL);
 
         return new Response($this->twig->render('@GoldenMarketSyliusCmcicPlugin/payment/redirect.html.twig', [
-            'url' => $this->config->paymentUrl(),
-            'fields' => $this->form->fields($payment, $returnUrl, $hash, new \DateTimeImmutable()),
+            'url' => $config->paymentUrl(),
+            'fields' => $this->form->fields($payment, $config, $returnUrl, $hash, new \DateTimeImmutable()),
         ]));
+    }
+
+    private function config(PaymentInterface $payment): CmcicConfig
+    {
+        $method = $payment->getMethod();
+
+        return CmcicConfig::fromMethod($method instanceof PaymentMethodInterface ? $method : null);
     }
 }

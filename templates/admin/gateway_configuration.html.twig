@@ -1,0 +1,12 @@
+{% set config = hookable_metadata.context.form.gatewayConfig.config %}
+
+{% for field in [config.tpe, config.company, config.key, config.mode] %}
+    <div class="col-12 col-md-6">
+        {{ form_row(field) }}
+    </div>
+{% endfor %}
+<div class="col-12">
+    <div class="alert alert-info mb-0">
+        {{ 'golden_market_cmcic.notify'|trans }} <code>{{ url('golden_market_cmcic_notify') }}</code>
+    </div>
+</div>

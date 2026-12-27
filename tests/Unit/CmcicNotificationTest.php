@@ -16,6 +16,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
+use Sylius\Component\Payment\Model\GatewayConfigInterface;
 use Sylius\Component\Payment\Model\PaymentMethodInterface;
 use Sylius\Component\Payment\Model\PaymentRequestInterface;
 use Sylius\Component\Payment\Repository\PaymentRequestRepositoryInterface;
@@ -47,6 +48,7 @@ final class CmcicNotificationTest extends TestCase
 
         $request = $this->createStub(PaymentRequestInterface::class);
         $request->method('getPayment')->willReturn($payment);
+        $request->method('getMethod')->willReturn($this->method($config));
         $requests = $this->createStub(PaymentRequestRepositoryInterface::class);
         $requests->method('find')->willReturn($request);
         $entityManager = $this->createStub(EntityManagerInterface::class);
@@ -58,7 +60,7 @@ final class CmcicNotificationTest extends TestCase
         $events = $this->createMock(EventDispatcherInterface::class);
         $events->expects(self::exactly($completions))->method('dispatch');
 
-        $seal = new CmcicSeal($config);
+        $seal = new CmcicSeal();
         $data = [
             'TPE' => '1234567',
             'montant' => $amount,
@@ -66,9 +68,9 @@ final class CmcicNotificationTest extends TestCase
             'texte-libre' => base64_encode('{"hash":"01a2b694-f88c-73a4-b56d-49885a93981b"}'),
             'code-retour' => $code,
         ];
-        $data['MAC'] = $seal->seal($data);
+        $data['MAC'] = $seal->seal($data, $config);
 
-        self::assertTrue((new CmcicNotification($config, $seal, $entityManager, $requests, $stateMachine, new NullLogger(), $events))->receive($data));
+        self::assertTrue((new CmcicNotification($seal, $entityManager, $requests, $stateMachine, new NullLogger(), $events))->receive($data));
     }
 
     /** @return iterable<string, array{array<string, string>, bool, bool}> data changed, signed again, expected answer */
@@ -77,7 +79,7 @@ final class CmcicNotificationTest extends TestCase
         yield 'bad signature' => [['MAC' => 'bad'], false, false];
         yield 'another terminal' => [['TPE' => '7654321'], true, false];
         yield 'another reference' => [['reference' => 'P00000000001'], true, true];
-        yield 'no payment named' => [['texte-libre' => ''], true, true];
+        yield 'no payment named' => [['texte-libre' => ''], true, false];
     }
 
     /** @param array<string, string> $change */
@@ -103,6 +105,7 @@ final class CmcicNotificationTest extends TestCase
         $payment->method('getState')->willReturn($state);
         $request = $this->createStub(PaymentRequestInterface::class);
         $request->method('getPayment')->willReturn($payment);
+        $request->method('getMethod')->willReturn($this->method($config));
         $requests = $this->createStub(PaymentRequestRepositoryInterface::class);
         $requests->method('find')->willReturn($request);
         $entityManager = $this->createStub(EntityManagerInterface::class);
@@ -111,7 +114,7 @@ final class CmcicNotificationTest extends TestCase
         $stateMachine->method('can')->willReturn(true);
         $stateMachine->expects(self::never())->method('apply');
 
-        $seal = new CmcicSeal($config);
+        $seal = new CmcicSeal();
         $data = $change + [
             'TPE' => '1234567',
             'montant' => '49.05EUR',
@@ -120,9 +123,9 @@ final class CmcicNotificationTest extends TestCase
             'code-retour' => 'payetest',
         ];
         if ($sign) {
-            $data['MAC'] = $seal->seal($data);
+            $data['MAC'] = $seal->seal($data, $config);
         }
-        $notification = new CmcicNotification($config, $seal, $entityManager, $requests, $stateMachine, new NullLogger(), $this->createStub(EventDispatcherInterface::class));
+        $notification = new CmcicNotification($seal, $entityManager, $requests, $stateMachine, new NullLogger(), $this->createStub(EventDispatcherInterface::class));
 
         self::assertSame($answer, $notification->receive($data));
     }
@@ -130,7 +133,7 @@ final class CmcicNotificationTest extends TestCase
     /** The card was chosen, then cheque while Monetico's page was open: the card is what paid. */
     public function testTheCardIsRecordedWhenTheMethodHadChanged(): void
     {
-        $card = $this->createStub(PaymentMethodInterface::class);
+        $card = $this->method(new CmcicConfig('1234567', 'societe', self::KEY, 'test'));
         $payment = $this->createMock(PaymentInterface::class);
         $payment->method('getId')->willReturn(42);
         $payment->method('getAmount')->willReturn(4905);
@@ -159,9 +162,7 @@ final class CmcicNotificationTest extends TestCase
         $config = new CmcicConfig('1234567', 'societe', self::KEY, 'test');
         $request = $this->createStub(PaymentRequestInterface::class);
         $request->method('getPayment')->willReturn($payment);
-        if (null !== $requested) {
-            $request->method('getMethod')->willReturn($requested);
-        }
+        $request->method('getMethod')->willReturn($requested ?? $this->method($config));
         $requests = $this->createStub(PaymentRequestRepositoryInterface::class);
         $requests->method('find')->willReturn($request);
         $entityManager = $this->createStub(EntityManagerInterface::class);
@@ -169,7 +170,7 @@ final class CmcicNotificationTest extends TestCase
         $stateMachine = $this->createStub(StateMachineInterface::class);
         $stateMachine->method('can')->willReturn(true);
 
-        $seal = new CmcicSeal($config);
+        $seal = new CmcicSeal();
         $data = [
             'TPE' => '1234567',
             'montant' => '49.05EUR',
@@ -178,8 +179,19 @@ final class CmcicNotificationTest extends TestCase
             'code-retour' => 'payetest',
             'numauto' => $numauto,
         ];
-        $data['MAC'] = $seal->seal($data);
+        $data['MAC'] = $seal->seal($data, $config);
 
-        (new CmcicNotification($config, $seal, $entityManager, $requests, $stateMachine, $logger, $this->createStub(EventDispatcherInterface::class)))->receive($data);
+        (new CmcicNotification($seal, $entityManager, $requests, $stateMachine, $logger, $this->createStub(EventDispatcherInterface::class)))->receive($data);
+    }
+
+    private function method(CmcicConfig $config): PaymentMethodInterface
+    {
+        $gateway = $this->createStub(GatewayConfigInterface::class);
+        $gateway->method('getFactoryName')->willReturn('cmcic');
+        $gateway->method('getConfig')->willReturn(['tpe' => $config->tpe, 'company' => $config->company, 'key' => $config->key, 'mode' => $config->isProduction() ? 'production' : 'test']);
+        $method = $this->createStub(PaymentMethodInterface::class);
+        $method->method('getGatewayConfig')->willReturn($gateway);
+
+        return $method;
     }
 }

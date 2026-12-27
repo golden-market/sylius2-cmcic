@@ -4,31 +4,43 @@ declare(strict_types=1);
 
 namespace GoldenMarket\SyliusCmcicPlugin\Cmcic;
 
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Sylius\Component\Payment\Model\PaymentMethodInterface;
 
-/** The CM-CIC (Monetico) contract, from the environment: nothing of it is kept in the database. */
+/** One CM-CIC (Monetico) contract, as typed on the payment method in the admin. */
 final class CmcicConfig
 {
     public const GATEWAY = 'cmcic';
 
-    private const TEST = 'test';
+    public const TEST = 'test';
 
-    private const PRODUCTION = 'production';
+    public const PRODUCTION = 'production';
 
     public function __construct(
-        #[Autowire('%env(string:MONETICO_TPE)%')]
-        public readonly string $tpe,
-        #[Autowire('%env(string:MONETICO_SOCIETE)%')]
-        public readonly string $company,
-        #[Autowire('%env(string:MONETICO_KEY)%')]
+        public readonly string $tpe = '',
+        public readonly string $company = '',
         #[\SensitiveParameter]
-        public readonly string $key,
-        #[Autowire('%env(string:MONETICO_MODE)%')]
-        private readonly string $mode,
+        public readonly string $key = '',
+        private readonly string $mode = self::TEST,
     ) {
     }
 
-    /** A mistyped mode or key offers no card, rather than a test platform or an error page. */
+    /** Empty, so never configured, for a method that is not a CM-CIC one. */
+    public static function fromMethod(?PaymentMethodInterface $method): self
+    {
+        $gateway = $method?->getGatewayConfig();
+        if (null === $gateway || !self::isCard($method)) {
+            return new self();
+        }
+        $config = array_map(static fn (mixed $value): string => is_string($value) ? trim($value) : '', $gateway->getConfig());
+
+        return new self($config['tpe'] ?? '', $config['company'] ?? '', $config['key'] ?? '', $config['mode'] ?? self::TEST);
+    }
+
+    public static function isCard(?PaymentMethodInterface $method): bool
+    {
+        return self::GATEWAY === $method?->getGatewayConfig()?->getFactoryName();
+    }
+
     public function isConfigured(): bool
     {
         return '' !== $this->tpe && '' !== $this->company && null !== $this->binaryKey()
