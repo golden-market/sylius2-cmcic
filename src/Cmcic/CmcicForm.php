@@ -59,7 +59,8 @@ final class CmcicForm
                 'shipping' => null === $shipping ? null : $this->address($shipping),
             ])),
             'url_retour_ok' => $returnUrl,
-            'url_retour_err' => $returnUrl,
+            // Says the customer came back without paying: the notification may not have arrived yet.
+            'url_retour_err' => $returnUrl . (str_contains($returnUrl, '?') ? '&' : '?') . 'error=1',
         ];
         $fields['MAC'] = $this->seal->seal($fields, $config);
 
